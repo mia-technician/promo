@@ -258,21 +258,15 @@
       <div class="totals" id="summaryTotals">
         <div><span>Subtotal</span><span>$<span id="subtotal">0.00</span></span></div>
 
-        <!-- Annual Sale 行保留但隐藏 -->
-        <div id="annualSaleDiscountRow" style="display:none;color:#2d6a4f;font-weight:600;">
-          <span>🎉 2026 Annual Sale <span id="annualSaleDiscountNote" style="font-size:.72rem;font-weight:400;color:#7a9e7e;"></span></span>
-          <span>−$<span id="annualSaleDiscountAmount">0.00</span></span>
-        </div>
-
-        <!-- Group 折扣行已移除 -->
+        <div><span>GST (5%)</span><span>$<span id="gst">0.00</span></span></div>
+        <div><span>PST (7%)</span><span>$<span id="pst">0.00</span></span></div>
+        <div><span>Original Total (tax included)</span><span>$<span id="originalTotal">0.00</span></span></div>
 
         <div id="birthdayDiscountRow" style="display:none;color:#2d6a4f;font-weight:600;">
           <span>🎂 Birthday Discount <span id="birthdayDiscountNote" style="font-size:.72rem;font-weight:400;color:#7a9e7e;"></span></span>
           <span>−$<span id="birthdayDiscountAmount">0.00</span></span>
         </div>
 
-        <div><span>GST (5%)</span><span>$<span id="gst">0.00</span></span></div>
-        <div><span>PST (7%)</span><span>$<span id="pst">0.00</span></span></div>
         <div class="grand"><span>Total</span><span>$<span id="grandTotal">0.00</span></span></div>
       </div>
     </div>
@@ -285,27 +279,6 @@
       </p>
 
       <div class="promo-list" id="promoList">
-
-        <!-- Promo 0: 2026 Annual Sale（已隐藏） -->
-        <div class="promo-item featured" data-promo="annualSale" style="display:none;">
-          <div class="promo-info">
-            <div class="promo-title">🎉 2026 Annual Sale</div>
-            <div class="promo-desc">
-              Limited-time offer · Ends Oct 24, 2026 · Limited products & gifts, first come first served.
-              <ul>
-                <li><strong>Tier 1:</strong> Buy 3+ eligible items, get 20% off (SkinBetter and Latisse excluded).</li>
-                <li><strong>Tier 2:</strong> After-discount, pre-tax order total reaches $750 → FREE SkinCeuticals gift.</li>
-                <li><strong>Tier 3:</strong> After-discount, pre-tax order total reaches $950 → FREE SkinBetter Travel Gift Pack ($400 value) + complimentary express microdermabrasion facial + entry into lucky draw for a SkinCeuticals basket ($500 value).</li>
-              </ul>
-            </div>
-          </div>
-          <div class="promo-action">
-            <button class="promo-apply-btn" data-promo="annualSale">Apply</button>
-          </div>
-          <div class="promo-extra" id="promoExtra-annualSale">
-            <div class="promo-msg" id="promoMsg-annualSale" style="display:none;"></div>
-          </div>
-        </div>
 
         <!-- Promo 1: Birthday -->
         <div class="promo-item" data-promo="birthday">
@@ -501,6 +474,10 @@ const SALE_ITEMS = {
     originalPrice: 59
   }
 };
+
+// ==================== 税率 ====================
+const GST_RATE = 0.05;
+const PST_RATE = 0.07;
 
 // ==================== 90 天回购规则 ====================
 const REPURCHASE_THRESHOLD = 500;
@@ -739,7 +716,8 @@ function renderCart() {
   document.getElementById('submitOrderBtn').disabled = false;
 }
 
-// ==================== Birthday 折扣判断（全部产品 20% off，Latisse 除外，不限量） ====================
+// ==================== Birthday 折扣判断 ====================
+// 新逻辑：先算税后原价，再对税后原价打 20% 折扣（Latisse 除外，不限量）
 function isBirthdayEligibleItem(item) {
   const name = (item.name || '').toUpperCase();
   if (name.includes(BIRTHDAY_EXCLUDED_PRODUCT_KEYWORD)) return false;
@@ -762,15 +740,17 @@ function checkBirthdayPromo() {
     return { ok: false, discount: 0, message: 'No eligible products in your cart (Latisse excluded). Add a product to qualify.' };
   }
 
-  let discount = 0;
-  eligibleItems.forEach(item => {
-    discount += Number(item.price) * item.qty * BIRTHDAY_PERCENT;
-  });
+  // 原价小计（税前）
+  const rawSubtotal = cart.reduce((sum, item) => sum + Number(item.price) * item.qty, 0);
+  // 原价税后总额
+  const originalTotal = rawSubtotal * (1 + GST_RATE + PST_RATE);
+  // 对税后原价打 20% 折扣
+  const discount = originalTotal * BIRTHDAY_PERCENT;
 
   return {
     ok: true,
     discount,
-    message: `20% off ALL eligible products (${eligibleItems.length} item type(s)) — you save $${discount.toFixed(2)}! Latisse excluded.`
+    message: `20% off ALL eligible products (Latisse excluded) — Original total (tax incl.) $${originalTotal.toFixed(2)}, you save $${discount.toFixed(2)}!`
   };
 }
 
@@ -805,7 +785,6 @@ function checkRepurchasePromo() {
 
 // ==================== Apply Promo ====================
 function applyPromo(promoKey) {
-  // 只保留 Birthday 和 Repurchase90
   if (promoKey !== 'birthday' && promoKey !== 'repurchase90') return;
 
   const btn = document.querySelector(`.promo-apply-btn[data-promo="${promoKey}"]`);
@@ -872,30 +851,33 @@ function applyPromo(promoKey) {
   }
 }
 
-// ==================== 计算总额 ====================
+// ==================== 计算总额（新逻辑：先税后原价，再打 20% 折扣） ====================
 function updateTotals() {
   const rawSubtotal = cart.reduce((sum, item) => sum + Number(item.price) * item.qty, 0);
 
+  // 原价税
+  const gstOriginal = rawSubtotal * GST_RATE;
+  const pstOriginal = rawSubtotal * PST_RATE;
+  // 原价税后总额
+  const originalTotal = rawSubtotal + gstOriginal + pstOriginal;
+
+  // 生日折扣 = 税后原价 × 20%
   const bdayDiscount = appliedPromos.birthday || 0;
-  const totalDiscount = bdayDiscount;
-  const subtotal = Math.max(0, rawSubtotal - totalDiscount);
-  const gst = subtotal * 0.05;
-  const pst = subtotal * 0.07;
-  const total = subtotal + gst + pst;
+
+  // 最终总价 = 税后原价 − 折扣
+  const grandTotal = Math.max(0, originalTotal - bdayDiscount);
 
   document.getElementById('subtotal').innerText = rawSubtotal.toFixed(2);
-  document.getElementById('gst').innerText = gst.toFixed(2);
-  document.getElementById('pst').innerText = pst.toFixed(2);
-  document.getElementById('grandTotal').innerText = total.toFixed(2);
-
-  // Annual Sale 行永远隐藏
-  document.getElementById('annualSaleDiscountRow').style.display = 'none';
+  document.getElementById('gst').innerText = gstOriginal.toFixed(2);
+  document.getElementById('pst').innerText = pstOriginal.toFixed(2);
+  document.getElementById('originalTotal').innerText = originalTotal.toFixed(2);
+  document.getElementById('grandTotal').innerText = grandTotal.toFixed(2);
 
   const bdayRow = document.getElementById('birthdayDiscountRow');
   if (bdayDiscount > 0) {
     bdayRow.style.display = 'flex';
     document.getElementById('birthdayDiscountAmount').innerText = bdayDiscount.toFixed(2);
-    document.getElementById('birthdayDiscountNote').innerText = '(20% off all products, Latisse excluded)';
+    document.getElementById('birthdayDiscountNote').innerText = '(20% off original total incl. tax, Latisse excluded)';
   } else {
     bdayRow.style.display = 'none';
   }
@@ -980,9 +962,10 @@ function buildOrderBody() {
   }
 
   const rawSubtotal = parseFloat(document.getElementById('subtotal').innerText);
-  const bdayDiscount = parseFloat(document.getElementById('birthdayDiscountAmount').innerText) || 0;
   const gst = parseFloat(document.getElementById('gst').innerText);
   const pst = parseFloat(document.getElementById('pst').innerText);
+  const originalTotal = parseFloat(document.getElementById('originalTotal').innerText);
+  const bdayDiscount = parseFloat(document.getElementById('birthdayDiscountAmount').innerText) || 0;
   const total = parseFloat(document.getElementById('grandTotal').innerText);
 
   let body = '';
@@ -999,13 +982,14 @@ function buildOrderBody() {
   });
   body += `------------------------------\n`;
   body += `Subtotal: $${rawSubtotal.toFixed(2)}\n`;
+  body += `GST (5%): $${gst.toFixed(2)}\n`;
+  body += `PST (7%): $${pst.toFixed(2)}\n`;
+  body += `Original Total (tax included): $${originalTotal.toFixed(2)}\n`;
 
   if (bdayDiscount > 0) {
     const bdayVal = document.getElementById('birthdayInput').value;
-    body += `Birthday Discount (${bdayVal}, 20% off all products, Latisse excluded): -$${bdayDiscount.toFixed(2)}\n`;
+    body += `Birthday Discount (${bdayVal}, 20% off original total incl. tax, Latisse excluded): -$${bdayDiscount.toFixed(2)}\n`;
   }
-  body += `GST (5%): $${gst.toFixed(2)}\n`;
-  body += `PST (7%): $${pst.toFixed(2)}\n`;
   body += `Total: $${total.toFixed(2)}\n\n`;
 
   if (repurchaseEligible) {
