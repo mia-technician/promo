@@ -258,15 +258,13 @@
       <div class="totals" id="summaryTotals">
         <div><span>Subtotal</span><span>$<span id="subtotal">0.00</span></span></div>
 
+        <!-- Annual Sale 行保留但隐藏 -->
         <div id="annualSaleDiscountRow" style="display:none;color:#2d6a4f;font-weight:600;">
           <span>🎉 2026 Annual Sale <span id="annualSaleDiscountNote" style="font-size:.72rem;font-weight:400;color:#7a9e7e;"></span></span>
           <span>−$<span id="annualSaleDiscountAmount">0.00</span></span>
         </div>
 
-        <div id="groupDiscountRow" style="display:none;color:#2d6a4f;font-weight:600;">
-          <span>🏷️ Group Discount <span style="font-size:.72rem;font-weight:400;color:#7a9e7e;">(15% off eligible items)</span></span>
-          <span>−$<span id="groupDiscountAmount">0.00</span></span>
-        </div>
+        <!-- Group 折扣行已移除 -->
 
         <div id="birthdayDiscountRow" style="display:none;color:#2d6a4f;font-weight:600;">
           <span>🎂 Birthday Discount <span id="birthdayDiscountNote" style="font-size:.72rem;font-weight:400;color:#7a9e7e;"></span></span>
@@ -288,7 +286,7 @@
 
       <div class="promo-list" id="promoList">
 
-        <!-- Promo 0: 2026 Annual Sale -->
+        <!-- Promo 0: 2026 Annual Sale（已隐藏） -->
         <div class="promo-item featured" data-promo="annualSale" style="display:none;">
           <div class="promo-info">
             <div class="promo-title">🎉 2026 Annual Sale</div>
@@ -314,7 +312,7 @@
           <div class="promo-info">
             <div class="promo-title">🎂 Birthday Promo</div>
             <div class="promo-desc">
-              Order during your birthday month and get 20% off one of the most expensive FNL products in your cart.
+              Order during your birthday month and get 20% off ALL products in your cart (Latisse excluded, unlimited quantities).
             </div>
           </div>
           <div class="promo-action">
@@ -443,10 +441,8 @@
     <div class="email-wrap">
       <button class="back-btn" id="backToOrderBtn">← Back</button>
 
-      <!-- 电脑端：一个按钮 -->
       <button class="email-btn" id="emailToMiaBtn" style="display:none;">📧 Email Order to Mia</button>
 
-      <!-- 手机端：两个按钮 -->
       <button class="email-btn" id="copyOrderBtn" style="display:none;">📋 1. Copy Order</button>
       <button class="email-btn" id="openEmailBtn" style="display:none;">📧 2. Open Email</button>
     </div>
@@ -506,21 +502,13 @@ const SALE_ITEMS = {
   }
 };
 
-// ==================== Group 折扣规则（隐藏） ====================
-const GROUP_EXCLUDED_BRAND = "SKINBETTER";
-const GROUP_EXCLUDED_PRODUCT_KEYWORD = "LATISSE";
-
 // ==================== 90 天回购规则 ====================
 const REPURCHASE_THRESHOLD = 500;
 const REPURCHASE_GIFT = "FREE Microdermabrasion Facial (valued $200)";
 
-// ==================== 2026 Annual Sale 规则 ====================
-const ANNUAL_SALE_EXCLUDED_BRAND = "SKINBETTER";
-const ANNUAL_SALE_EXCLUDED_PRODUCT_KEYWORD = "LATISSE";
-const ANNUAL_SALE_TIER1_MIN_QTY = 3;
-const ANNUAL_SALE_TIER1_PERCENT = 0.20;
-const ANNUAL_SALE_TIER2_THRESHOLD = 750;
-const ANNUAL_SALE_TIER3_THRESHOLD = 950;
+// ==================== Birthday 规则 ====================
+const BIRTHDAY_EXCLUDED_PRODUCT_KEYWORD = "LATISSE";
+const BIRTHDAY_PERCENT = 0.20;
 
 // ==================== Supabase ====================
 const SUPABASE_URL = "https://dmrskyskryrdclknezth.supabase.co";
@@ -533,9 +521,6 @@ let currentBrand = "";
 let cart = [];
 let appliedPromos = { birthday: null };
 let repurchaseEligible = false;
-let annualSaleApplied = false;
-let annualSaleDiscount = 0;
-let annualSaleTier = 0;
 
 // ==================== 加载产品 ====================
 async function loadProducts() {
@@ -754,103 +739,13 @@ function renderCart() {
   document.getElementById('submitOrderBtn').disabled = false;
 }
 
-// ==================== Group 折扣判断 ====================
-function isGroupOrder() {
-  const name = (document.getElementById('customerName')?.value || '').trim().toLowerCase();
-  return name.startsWith('636');
-}
-
-function calculateGroupDiscount() {
-  if (!isGroupOrder()) return 0;
-  let discount = 0;
-  cart.forEach(item => {
-    const brand = (item.brand || '').toUpperCase();
-    const name = (item.name || '').toUpperCase();
-    if (brand === GROUP_EXCLUDED_BRAND) return;
-    if (name.includes(GROUP_EXCLUDED_PRODUCT_KEYWORD)) return;
-    discount += Number(item.price) * item.qty * 0.15;
-  });
-  return discount;
-}
-
-// ==================== 2026 Annual Sale 判断 ====================
-  function isAnnualSaleEligibleItem(item) {
- const brand = (item.brand || '').toUpperCase();
+// ==================== Birthday 折扣判断（全部产品 20% off，Latisse 除外，不限量） ====================
+function isBirthdayEligibleItem(item) {
   const name = (item.name || '').toUpperCase();
-  if (brand === ANNUAL_SALE_EXCLUDED_BRAND) return false;
-  if (name.includes(ANNUAL_SALE_EXCLUDED_PRODUCT_KEYWORD)) return false;
+  if (name.includes(BIRTHDAY_EXCLUDED_PRODUCT_KEYWORD)) return false;
   return true;
 }
 
-function isCountedForTierTotal(item) {
-  const name = (item.name || '').toUpperCase();
-  if (name.includes(ANNUAL_SALE_EXCLUDED_PRODUCT_KEYWORD)) return false;
-  return true;
-}
-
-function calculateAnnualSaleDiscount() {
-  const eligibleItems = cart.filter(isAnnualSaleEligibleItem);
-  const totalQty = eligibleItems.reduce((s, it) => s + it.qty, 0);
-  const eligibleSubtotal = eligibleItems.reduce((s, it) => s + Number(it.price) * it.qty, 0);
-
-  if (totalQty < ANNUAL_SALE_TIER1_MIN_QTY) {
-    return {
-      discount: 0,
-      tier: 0,
-      message: `Add ${ANNUAL_SALE_TIER1_MIN_QTY - totalQty} more eligible item(s) to unlock 20% off (Tier 1). SkinBetter and Latisse excluded.`
-    };
-  }
-
-  const discount = eligibleSubtotal * ANNUAL_SALE_TIER1_PERCENT;
-
-  // Tier 2/3：整单折后税前总额（SkinBetter 原价计入，Latisse 不计入）
-  let countedTotal = 0;
-  cart.forEach(item => {
-    if (!isCountedForTierTotal(item)) return;
-    const itemTotal = Number(item.price) * item.qty;
-    if (isAnnualSaleEligibleItem(item)) {
-      countedTotal += itemTotal * (1 - ANNUAL_SALE_TIER1_PERCENT);
-    } else {
-      countedTotal += itemTotal;
-    }
-  });
-
-  let tier = 1;
-  let giftMsg = '';
-  if (countedTotal >= ANNUAL_SALE_TIER3_THRESHOLD) {
-    tier = 3;
-    giftMsg = ` Tier 3 unlocked: FREE SkinBetter Travel Gift Pack ($400 value) + complimentary express microdermabrasion facial + entry into lucky draw for a SkinCeuticals basket ($500 value).`;
-  } else if (countedTotal >= ANNUAL_SALE_TIER2_THRESHOLD) {
-    tier = 2;
-    giftMsg = ` Tier 2 unlocked: FREE SkinCeuticals gift.`;
-  }
-
-  return {
-    discount,
-    tier,
-    message: `20% off ${totalQty} eligible item(s) — you save $${discount.toFixed(2)}!${giftMsg}`
-  };
-}
-
-function checkAnnualSale() {
-  if (isGroupOrder()) {
-    return { ok: false, discount: 0, tier: 0, message: '2026 Annual Sale cannot be combined with the Group discount.' };
-  }
-  if (appliedPromos.birthday) {
-    return { ok: false, discount: 0, tier: 0, message: '2026 Annual Sale cannot be combined with the Birthday promo. Remove the Birthday promo first.' };
-  }
-  if (repurchaseEligible) {
-    return { ok: false, discount: 0, tier: 0, message: '2026 Annual Sale cannot be combined with the 90 Days Repurchase promo. Remove that promo first.' };
-  }
-
-  const result = calculateAnnualSaleDiscount();
-  if (result.tier === 0) {
-    return { ok: false, discount: 0, tier: 0, message: result.message };
-  }
-  return { ok: true, discount: result.discount, tier: result.tier, message: result.message };
-}
-
-// ==================== Birthday 折扣判断 ====================
 function checkBirthdayPromo() {
   const bdayInput = document.getElementById('birthdayInput').value;
   if (!bdayInput) {
@@ -861,19 +756,21 @@ function checkBirthdayPromo() {
   if (bday.getMonth() !== today.getMonth()) {
     return { ok: false, discount: 0, message: 'Sorry, this promo only applies during your birthday month.' };
   }
-  const fnlItems = cart.filter(c => (c.brand || '').toUpperCase() === 'FNL');
-  if (fnlItems.length === 0) {
-    return { ok: false, discount: 0, message: 'No FNL product in your cart. Add one to qualify.' };
+
+  const eligibleItems = cart.filter(isBirthdayEligibleItem);
+  if (eligibleItems.length === 0) {
+    return { ok: false, discount: 0, message: 'No eligible products in your cart (Latisse excluded). Add a product to qualify.' };
   }
-  let most = fnlItems[0];
-  for (const it of fnlItems) {
-    if (Number(it.price) > Number(most.price)) most = it;
-  }
-  const discount = Number(most.price) * 0.20;
+
+  let discount = 0;
+  eligibleItems.forEach(item => {
+    discount += Number(item.price) * item.qty * BIRTHDAY_PERCENT;
+  });
+
   return {
-    ok: true, discount,
-    message: `20% off 1 x "${most.name}" — you save $${discount.toFixed(2)}!`,
-    itemKey: most.key
+    ok: true,
+    discount,
+    message: `20% off ALL eligible products (${eligibleItems.length} item type(s)) — you save $${discount.toFixed(2)}! Latisse excluded.`
   };
 }
 
@@ -888,11 +785,8 @@ function getEligibleRepurchaseTotal() {
 }
 
 function checkRepurchasePromo() {
-  if (isGroupOrder()) {
-    return { ok: false, message: 'This promo cannot be combined with the Group discount.' };
-  }
-  if (annualSaleApplied) {
-    return { ok: false, message: 'This promo cannot be combined with the 2026 Annual Sale. Remove Annual Sale first.' };
+  if (appliedPromos.birthday) {
+    return { ok: false, message: 'This promo cannot be combined with the Birthday promo. Remove Birthday first.' };
   }
   const eligibleTotal = getEligibleRepurchaseTotal();
   if (eligibleTotal >= REPURCHASE_THRESHOLD) {
@@ -911,53 +805,9 @@ function checkRepurchasePromo() {
 
 // ==================== Apply Promo ====================
 function applyPromo(promoKey) {
-  if (isGroupOrder()) {
-    alert('Group discount is active. Other promotions cannot be combined.');
-    return;
-  }
+  // 只保留 Birthday 和 Repurchase90
+  if (promoKey !== 'birthday' && promoKey !== 'repurchase90') return;
 
-  // ===== Annual Sale：单击直接判断 =====
-  if (promoKey === 'annualSale') {
-    const btn = document.querySelector('.promo-apply-btn[data-promo="annualSale"]');
-    const msg = document.getElementById('promoMsg-annualSale');
-    const extra = document.getElementById('promoExtra-annualSale');
-    if (!btn || !msg || !extra) return;
-
-    appliedPromos.birthday = null;
-    repurchaseEligible = false;
-    ['birthday', 'repurchase90'].forEach(k => {
-      const b = document.querySelector(`.promo-apply-btn[data-promo="${k}"]`);
-      if (b) { b.classList.remove('applied'); b.innerText = 'Apply'; }
-      const m = document.getElementById(`promoMsg-${k}`);
-      if (m) m.style.display = 'none';
-      const e = document.getElementById(`promoExtra-${k}`);
-      if (e) e.classList.remove('show');
-    });
-
-    extra.classList.add('show');
-    const result = checkAnnualSale();
-    msg.style.display = 'block';
-
-    if (result.ok) {
-      annualSaleApplied = true;
-      annualSaleDiscount = result.discount;
-      annualSaleTier = result.tier;
-      msg.className = 'promo-msg ok';
-      msg.innerText = result.message;
-      btn.classList.add('applied');
-      btn.innerText = 'Applied ✓';
-    } else {
-      annualSaleApplied = false;
-      annualSaleDiscount = 0;
-      annualSaleTier = 0;
-      msg.className = 'promo-msg no';
-      msg.innerText = result.message;
-    }
-    updateTotals();
-    return;
-  }
-
-  // ===== 其它 promo：两步逻辑 =====
   const btn = document.querySelector(`.promo-apply-btn[data-promo="${promoKey}"]`);
   const extra = document.getElementById(`promoExtra-${promoKey}`);
   const msg = document.getElementById(`promoMsg-${promoKey}`);
@@ -970,17 +820,15 @@ function applyPromo(promoKey) {
   }
 
   if (promoKey === 'birthday') {
-    if (annualSaleApplied) {
-      annualSaleApplied = false;
-      annualSaleDiscount = 0;
-      annualSaleTier = 0;
-      const ab = document.querySelector('.promo-apply-btn[data-promo="annualSale"]');
-      if (ab) { ab.classList.remove('applied'); ab.innerText = 'Apply'; }
-      const am = document.getElementById('promoMsg-annualSale');
-      if (am) am.style.display = 'none';
-      const ae = document.getElementById('promoExtra-annualSale');
-      if (ae) ae.classList.remove('show');
-    }
+    // 清掉 repurchase
+    repurchaseEligible = false;
+    const rb = document.querySelector('.promo-apply-btn[data-promo="repurchase90"]');
+    if (rb) { rb.classList.remove('applied'); rb.innerText = 'Apply'; }
+    const rm = document.getElementById('promoMsg-repurchase90');
+    if (rm) rm.style.display = 'none';
+    const re = document.getElementById('promoExtra-repurchase90');
+    if (re) re.classList.remove('show');
+
     const result = checkBirthdayPromo();
     msg.style.display = 'block';
     if (result.ok) {
@@ -998,17 +846,15 @@ function applyPromo(promoKey) {
   }
 
   if (promoKey === 'repurchase90') {
-    if (annualSaleApplied) {
-      annualSaleApplied = false;
-      annualSaleDiscount = 0;
-      annualSaleTier = 0;
-      const ab = document.querySelector('.promo-apply-btn[data-promo="annualSale"]');
-      if (ab) { ab.classList.remove('applied'); ab.innerText = 'Apply'; }
-      const am = document.getElementById('promoMsg-annualSale');
-      if (am) am.style.display = 'none';
-      const ae = document.getElementById('promoExtra-annualSale');
-      if (ae) ae.classList.remove('show');
-    }
+    // 清掉 birthday
+    appliedPromos.birthday = null;
+    const bb = document.querySelector('.promo-apply-btn[data-promo="birthday"]');
+    if (bb) { bb.classList.remove('applied'); bb.innerText = 'Apply'; }
+    const bm = document.getElementById('promoMsg-birthday');
+    if (bm) bm.style.display = 'none';
+    const be = document.getElementById('promoExtra-birthday');
+    if (be) be.classList.remove('show');
+
     const result = checkRepurchasePromo();
     msg.style.display = 'block';
     if (result.ok) {
@@ -1029,13 +875,9 @@ function applyPromo(promoKey) {
 // ==================== 计算总额 ====================
 function updateTotals() {
   const rawSubtotal = cart.reduce((sum, item) => sum + Number(item.price) * item.qty, 0);
-  const groupActive = isGroupOrder();
 
-  const annualDisc = (annualSaleApplied && !groupActive) ? annualSaleDiscount : 0;
-  const groupDiscount = groupActive ? calculateGroupDiscount() : 0;
-  const bdayDiscount = (groupActive || annualSaleApplied) ? 0 : (appliedPromos.birthday || 0);
-
-  const totalDiscount = annualDisc + groupDiscount + bdayDiscount;
+  const bdayDiscount = appliedPromos.birthday || 0;
+  const totalDiscount = bdayDiscount;
   const subtotal = Math.max(0, rawSubtotal - totalDiscount);
   const gst = subtotal * 0.05;
   const pst = subtotal * 0.07;
@@ -1046,34 +888,17 @@ function updateTotals() {
   document.getElementById('pst').innerText = pst.toFixed(2);
   document.getElementById('grandTotal').innerText = total.toFixed(2);
 
-  const asRow = document.getElementById('annualSaleDiscountRow');
-  if (annualDisc > 0) {
-    asRow.style.display = 'flex';
-    document.getElementById('annualSaleDiscountAmount').innerText = annualDisc.toFixed(2);
-    const tierLabel = annualSaleTier === 3 ? '(Tier 3 · 20% off)' : annualSaleTier === 2 ? '(Tier 2 · 20% off)' : '(Tier 1 · 20% off)';
-    document.getElementById('annualSaleDiscountNote').innerText = tierLabel;
-  } else {
-    asRow.style.display = 'none';
-  }
-
-  const groupRow = document.getElementById('groupDiscountRow');
-  if (groupDiscount > 0) {
-    groupRow.style.display = 'flex';
-    document.getElementById('groupDiscountAmount').innerText = groupDiscount.toFixed(2);
-  } else {
-    groupRow.style.display = 'none';
-  }
+  // Annual Sale 行永远隐藏
+  document.getElementById('annualSaleDiscountRow').style.display = 'none';
 
   const bdayRow = document.getElementById('birthdayDiscountRow');
   if (bdayDiscount > 0) {
     bdayRow.style.display = 'flex';
     document.getElementById('birthdayDiscountAmount').innerText = bdayDiscount.toFixed(2);
-    document.getElementById('birthdayDiscountNote').innerText = '(20% off 1 FNL item)';
+    document.getElementById('birthdayDiscountNote').innerText = '(20% off all products, Latisse excluded)';
   } else {
     bdayRow.style.display = 'none';
   }
-
-  document.getElementById('promoCard').style.display = groupActive ? 'none' : 'block';
 }
 
 // ==================== Submit -> Summary ====================
@@ -1119,40 +944,6 @@ document.getElementById('payCall').onchange = (e) => {
   document.getElementById('callExtra').classList.toggle('show', e.target.checked);
 };
 
-// ==================== 姓名变化 ====================
-document.getElementById('customerName').addEventListener('input', () => {
-  if (isGroupOrder() && appliedPromos.birthday) {
-    appliedPromos.birthday = null;
-    const btn = document.querySelector('.promo-apply-btn[data-promo="birthday"]');
-    if (btn) { btn.classList.remove('applied'); btn.innerText = 'Apply'; }
-    const extra = document.getElementById('promoExtra-birthday');
-    if (extra) extra.classList.remove('show');
-    const msg = document.getElementById('promoMsg-birthday');
-    if (msg) msg.style.display = 'none';
-  }
-  if (isGroupOrder() && annualSaleApplied) {
-    annualSaleApplied = false;
-    annualSaleDiscount = 0;
-    annualSaleTier = 0;
-    const ab = document.querySelector('.promo-apply-btn[data-promo="annualSale"]');
-    if (ab) { ab.classList.remove('applied'); ab.innerText = 'Apply'; }
-    const am = document.getElementById('promoMsg-annualSale');
-    if (am) am.style.display = 'none';
-    const ae = document.getElementById('promoExtra-annualSale');
-    if (ae) ae.classList.remove('show');
-  }
-  if (isGroupOrder() && repurchaseEligible) {
-    repurchaseEligible = false;
-    const rb = document.querySelector('.promo-apply-btn[data-promo="repurchase90"]');
-    if (rb) { rb.classList.remove('applied'); rb.innerText = 'Apply'; }
-    const rm = document.getElementById('promoMsg-repurchase90');
-    if (rm) rm.style.display = 'none';
-    const re = document.getElementById('promoExtra-repurchase90');
-    if (re) re.classList.remove('show');
-  }
-  updateTotals();
-});
-
 // ==================== Apply 按钮绑定 ====================
 document.getElementById('promoList').addEventListener('click', (e) => {
   const btn = e.target.closest('.promo-apply-btn');
@@ -1189,8 +980,6 @@ function buildOrderBody() {
   }
 
   const rawSubtotal = parseFloat(document.getElementById('subtotal').innerText);
-  const annualSaleDisc = parseFloat(document.getElementById('annualSaleDiscountAmount').innerText) || 0;
-  const groupDiscount = parseFloat(document.getElementById('groupDiscountAmount').innerText) || 0;
   const bdayDiscount = parseFloat(document.getElementById('birthdayDiscountAmount').innerText) || 0;
   const gst = parseFloat(document.getElementById('gst').innerText);
   const pst = parseFloat(document.getElementById('pst').innerText);
@@ -1211,24 +1000,9 @@ function buildOrderBody() {
   body += `------------------------------\n`;
   body += `Subtotal: $${rawSubtotal.toFixed(2)}\n`;
 
-  if (annualSaleDisc > 0) {
-    const tierText = annualSaleTier === 3 ? 'Tier 3' : annualSaleTier === 2 ? 'Tier 2' : 'Tier 1';
-    body += `2026 Annual Sale (${tierText}, 20% off eligible items): -$${annualSaleDisc.toFixed(2)}\n`;
-    if (annualSaleTier === 2) {
-      body += `   Gift: FREE SkinCeuticals gift (after-discount & pre-tax total reached $750)\n`;
-    }
-    if (annualSaleTier === 3) {
-      body += `   Gift: FREE SkinBetter Travel Gift Pack ($400 value)\n`;
-      body += `   Gift: complimentary express microdermabrasion facial\n`;
-      body += `   Gift: entry into lucky draw for SkinCeuticals basket ($500 value)\n`;
-    }
-  }
-  if (groupDiscount > 0) {
-    body += `Group Discount (15% off eligible items): -$${groupDiscount.toFixed(2)}\n`;
-  }
   if (bdayDiscount > 0) {
     const bdayVal = document.getElementById('birthdayInput').value;
-    body += `Birthday Discount (${bdayVal}, 20% off 1 most expensive FNL item): -$${bdayDiscount.toFixed(2)}\n`;
+    body += `Birthday Discount (${bdayVal}, 20% off all products, Latisse excluded): -$${bdayDiscount.toFixed(2)}\n`;
   }
   body += `GST (5%): $${gst.toFixed(2)}\n`;
   body += `PST (7%): $${pst.toFixed(2)}\n`;
