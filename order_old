@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Order Products · Skin Care</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:#f5efe9;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:2rem 1rem;}
+  .app{max-width:1100px;margin:0 auto;background:#faf7f2;border-radius:32px;border:1px solid #e8dfd4;padding:2rem 1.8rem;}
+
+  .header{text-align:center;margin-bottom:1.6rem;}
+  .header h1{font-family:'Montserrat',sans-serif;font-weight:300;font-size:1.7rem;color:#7f6e5d;letter-spacing:.06em;text-transform:uppercase;}
+  .header p{font-size:.85rem;color:#b7a99a;margin-top:.4rem;}
+
+  .brand-bar{background:#fff9f2;border-radius:24px;padding:1rem 1.3rem;margin-bottom:1.2rem;border:1px solid #e7dbd0;}
+  .brand-bar h2{font-family:'Montserrat',sans-serif;font-size:.8rem;font-weight:600;color:#8f7e6b;margin-bottom:.7rem;letter-spacing:.04em;}
+  .brand-tabs{display:flex;flex-wrap:wrap;gap:.5rem;}
+  .brand-tab{background:#e9dfd4;border:none;padding:.45rem 1rem;border-radius:40px;cursor:pointer;font-size:.78rem;color:#5f5347;transition:.2s;}
+  .brand-tab:hover{background:#d2c0b0;}
+  .brand-tab.active{background:#b99f87;color:#fff;}
+
+  .loading,.empty{text-align:center;color:#b7a99a;font-size:.85rem;padding:2rem 0;}
+
+  .product-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(140px,1fr));
+    gap:.7rem;
+    margin-bottom:1.6rem;
+  }
+  .product-card{
+    background:#fff;border:1px solid #e7dbd0;border-radius:16px;
+    padding:.7rem;display:flex;flex-direction:column;gap:.4rem;
+    transition:.2s;
+  }
+  .product-card:hover{box-shadow:0 4px 14px rgba(0,0,0,.06);}
+  .product-img{
+    width:100%;aspect-ratio:1 / 1;
+    border-radius:12px;background:#f1e8e0;
+    border:1px solid #e2d4c6;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;
+    font-size:1.8rem;color:#d2c0b0;
+  }
+  .product-img img{width:100%;height:100%;object-fit:cover;display:block;}
+  .product-name{font-size:.78rem;font-weight:600;color:#5f5347;line-height:1.3;min-height:2.1em;}
+  .product-price{font-size:.75rem;color:#b99f87;font-weight:600;}
+  .add-btn{
+    margin-top:auto;background:#b99f87;color:#fff;border:none;
+    padding:.4rem .6rem;border-radius:30px;cursor:pointer;
+    font-size:.7rem;font-weight:600;transition:.2s;
+  }
+  .add-btn:hover{background:#9f8468;}
+
+  .sale-tag{
+    position:absolute;top:8px;left:8px;z-index:3;
+    background:#e0453a;color:#fff;
+    font-size:.6rem;font-weight:800;letter-spacing:.06em;
+    padding:3px 8px;border-radius:999px;
+  }
+  .product-price .old-price{
+    text-decoration:line-through;
+    color:#b7a99a;
+    font-weight:400;
+    margin-right:5px;
+    font-size:.75rem;
+  }
+  .product-price .sale-price{
+    color:#e0453a;
+    font-weight:800;
+  }
+
+  .variant-select{
+    width:100%;padding:.4rem .5rem;border:1px solid #e2d4c6;border-radius:10px;
+    font-size:.72rem;color:#5f5347;background:#fff9f2;margin-top:auto;
+    cursor:pointer;
+  }
+  .variant-select:focus{outline:none;border-color:#b99f87;}
+
+  .qty-ctrl{
+    margin-top:auto;
+    display:flex;align-items:center;justify-content:space-between;
+    background:#b99f87;border-radius:30px;padding:.25rem .35rem;
+  }
+  .qty-btn{
+    background:rgba(255,255,255,.25);color:#fff;border:none;
+    width:24px;height:24px;border-radius:50%;cursor:pointer;
+    font-size:.9rem;font-weight:700;line-height:1;
+    display:flex;align-items:center;justify-content:center;
+    transition:.2s;
+  }
+  .qty-btn:hover{background:rgba(255,255,255,.4);}
+  .qty-num{color:#fff;font-size:.8rem;font-weight:700;min-width:22px;text-align:center;}
+
+  .cart-box{background:#fff9f2;border:1px solid #e7dbd0;border-radius:24px;padding:1.2rem 1.4rem;margin-bottom:1.4rem;}
+  .cart-box h3{font-family:'Montserrat',sans-serif;font-size:.9rem;font-weight:600;color:#8f7e6b;margin-bottom:.8rem;}
+  .cart-item{display:flex;justify-content:space-between;align-items:center;padding:.5rem 0;border-bottom:1px dashed #e7dbd0;font-size:.82rem;color:#5f5347;}
+  .cart-item:last-child{border-bottom:none;}
+  .cart-item .remove{background:none;border:none;color:#c93b2b;cursor:pointer;font-size:.8rem;margin-left:.8rem;}
+  .cart-empty{color:#b7a99a;font-size:.82rem;text-align:center;padding:.6rem 0;}
+
+  .submit-wrap{text-align:center;margin:1.6rem 0;}
+  .submit-btn{background:#b99f87;color:#fff;border:none;padding:.9rem 2.6rem;border-radius:50px;cursor:pointer;font-size:1rem;font-weight:600;letter-spacing:.03em;transition:.2s;}
+  .submit-btn:hover{background:#9f8468;transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.1);}
+  .submit-btn:disabled{background:#d2c0b0;cursor:not-allowed;transform:none;box-shadow:none;}
+
+  .order-summary{display:none;}
+  .order-summary.show{display:block;}
+  .summary-card{background:#fff;border:1px solid #e7dbd0;border-radius:24px;padding:1.6rem 1.8rem;margin-bottom:1.4rem;}
+  .summary-card h2{font-family:'Montserrat',sans-serif;font-size:1.1rem;font-weight:600;color:#7f6e5d;margin-bottom:1.2rem;padding-bottom:.6rem;border-bottom:1px solid #e2d4c6;}
+  .summary-table{width:100%;border-collapse:collapse;font-size:.85rem;}
+  .summary-table th,.summary-table td{padding:.55rem .4rem;text-align:left;border-bottom:1px solid #f0e8e0;}
+  .summary-table th{background:#f5efe8;color:#5f5347;font-weight:600;font-size:.78rem;}
+  .summary-table td{color:#5f5347;}
+  .summary-table .price-col{text-align:right;}
+  .totals{margin-top:1rem;padding-top:1rem;border-top:2px solid #e2d4c6;}
+  .totals div{display:flex;justify-content:space-between;font-size:.88rem;color:#5f5347;margin-bottom:.4rem;}
+  .totals .grand{font-size:1.1rem;font-weight:700;color:#8f7e6b;border-top:1px solid #e2d4c6;padding-top:.6rem;margin-top:.4rem;}
+
+  .promo-list{display:flex;flex-direction:column;gap:.8rem;}
+  .promo-item{
+    display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;
+    background:#fff9f2;border:1px solid #e7dbd0;border-radius:16px;
+    padding:1rem 1.1rem;transition:.2s;flex-wrap:wrap;
+  }
+  .promo-item:hover{border-color:#d2c0b0;}
+  .promo-item.featured{
+    background:linear-gradient(135deg,#fff9f2 0%,#fdf3e7 100%);
+    border:2px solid #d9c5b0;
+  }
+  .promo-info{flex:1;min-width:200px;}
+  .promo-title{font-size:.85rem;font-weight:700;color:#5f5347;line-height:1.4;}
+  .promo-desc{font-size:.75rem;color:#b7a99a;line-height:1.55;margin-top:.3rem;}
+  .promo-desc ul{margin-top:.4rem;padding-left:1.1rem;}
+  .promo-desc li{margin-bottom:.2rem;}
+  .promo-action{display:flex;flex-direction:column;align-items:flex-end;gap:.5rem;}
+  .promo-apply-btn{
+    background:#b99f87;color:#fff;border:none;padding:.45rem 1.2rem;
+    border-radius:40px;cursor:pointer;font-size:.75rem;font-weight:600;
+    transition:.2s;white-space:nowrap;
+  }
+  .promo-apply-btn:hover{background:#9f8468;}
+  .promo-apply-btn.applied{background:#7a9e7e;cursor:default;}
+  .promo-extra{display:none;width:100%;margin-top:.6rem;}
+  .promo-extra.show{display:block;}
+  .promo-extra input{
+    width:100%;padding:.55rem .8rem;border:1px solid #e2d4c6;border-radius:12px;
+    font-size:.82rem;color:#5f5347;background:#fff;
+  }
+  .promo-extra input:focus{outline:none;border-color:#b99f87;}
+  .promo-msg{
+    font-size:.75rem;line-height:1.5;margin-top:.55rem;
+    padding:.5rem .8rem;border-radius:10px;
+  }
+  .promo-msg.ok{background:#e8f5e9;color:#2d6a4f;}
+  .promo-msg.no{background:#fdecea;color:#c93b2b;}
+
+  .form-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem;}
+  .form-group{display:flex;flex-direction:column;}
+  .form-group label{font-size:.75rem;font-weight:600;color:#8f7e6b;margin-bottom:.35rem;}
+  .form-group input,.form-group select{padding:.65rem .9rem;border:1px solid #e2d4c6;border-radius:14px;background:#fff;font-size:.85rem;color:#5f5347;}
+  .form-group input:focus,.form-group select:focus{outline:none;border-color:#b99f87;}
+  .form-group.full{grid-column:1 / -1;}
+  .radio-group{display:flex;gap:1.2rem;margin-top:.3rem;flex-wrap:wrap;}
+  .radio-group label{display:flex;align-items:center;gap:.4rem;font-size:.85rem;color:#5f5347;cursor:pointer;}
+
+  .pickup-address{
+    margin-top:.6rem;padding:.75rem 1rem;
+    background:#f5efe8;border:1px dashed #d2c0b0;border-radius:14px;
+    font-size:.82rem;color:#5f5347;line-height:1.6;
+  }
+  .pickup-address strong{color:#8f7e6b;font-weight:700;}
+
+  .shipping-fields{display:none;margin-top:1rem;}
+  .shipping-fields.show{display:block;}
+
+  .payment-options{display:flex;flex-direction:column;gap:.6rem;margin-top:.3rem;}
+  .pay-option{
+    display:flex;flex-direction:column;
+    background:#fff9f2;border:1px solid #e7dbd0;border-radius:14px;
+    padding:.7rem .9rem;transition:.2s;
+  }
+  .pay-option:hover{border-color:#d2c0b0;}
+  .pay-option .pay-row{display:flex;align-items:center;gap:.6rem;cursor:pointer;}
+  .pay-option input[type="checkbox"]{cursor:pointer;}
+  .pay-option .pay-label{font-size:.83rem;color:#5f5347;font-weight:600;line-height:1.5;}
+  .pay-extra{display:none;margin-top:.5rem;}
+  .pay-extra.show{display:block;}
+
+  .note-textarea{
+    width:100%;min-height:110px;resize:vertical;
+    padding:.8rem .9rem;border:1px solid #e2d4c6;border-radius:14px;
+    background:#fff9f2;font-size:.85rem;color:#5f5347;
+    font-family:inherit;line-height:1.55;
+  }
+  .note-textarea:focus{outline:none;border-color:#b99f87;background:#fff;}
+
+  .email-wrap{text-align:center;margin:1.8rem 0 1rem;}
+  .email-btn{background:#b99f87;color:#fff;border:none;padding:.9rem 2.4rem;border-radius:50px;cursor:pointer;font-size:1rem;font-weight:600;transition:.2s;margin:0 .3rem;}
+  .email-btn:hover{background:#9f8468;transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.1);}
+  .back-btn{background:transparent;border:1px solid #d2c0b0;color:#5f5347;padding:.7rem 1.6rem;border-radius:50px;cursor:pointer;font-size:.85rem;margin:0 .3rem;}
+  .back-btn:hover{background:#f5efe8;}
+
+  .footer-note{font-size:.7rem;color:#ccbeaf;text-align:center;margin-top:1.2rem;line-height:1.6;}
+
+  @media(max-width:700px){
+    .form-row{grid-template-columns:1fr;}
+    .product-grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));}
+    .email-btn,.back-btn{display:block;width:100%;margin:6px 0;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ==================== Order page ==================== -->
+  <div id="orderPage">
+    <div class="header">
+      <h1>Order Products</h1>
+      <p>Select a brand · Add to cart · Submit your order · No need to Pay yet - Mia will confirm your order and then proceed the order</p>
+    </div>
+
+    <div class="brand-bar">
+      <h2>🏷️ SELECT BRAND</h2>
+      <div class="brand-tabs" id="brandTabs"></div>
+    </div>
+
+    <div class="product-grid" id="productGrid">
+      <div class="loading" style="grid-column:1/-1;">Loading products…</div>
+    </div>
+
+    <div class="cart-box">
+      <h3>🛒 YOUR CART</h3>
+      <div id="cartList"></div>
+    </div>
+
+    <div class="submit-wrap">
+      <button class="submit-btn" id="submitOrderBtn" disabled>Next</button>
+    </div>
+  </div>
+
+  <!-- ==================== Summary page ==================== -->
+  <div id="summaryPage" class="order-summary">
+    <div class="header">
+      <h1>Order Summary</h1>
+      <p>Review your order and submit. No need to pay right now. Mia will confirm your order & proceed.</p>
+    </div>
+
+    <div class="summary-card">
+      <h2>📋 Order Details</h2>
+      <table class="summary-table">
+        <thead>
+          <tr><th>Product</th><th>Brand</th><th class="price-col">Price</th></tr>
+        </thead>
+        <tbody id="summaryBody"></tbody>
+      </table>
+
+      <div class="totals" id="summaryTotals">
+        <div><span>Subtotal</span><span>$<span id="subtotal">0.00</span></span></div>
+
+        <div id="annualSaleDiscountRow" style="display:none;color:#2d6a4f;font-weight:600;">
+          <span>🎉 2026 Annual Sale <span id="annualSaleDiscountNote" style="font-size:.72rem;font-weight:400;color:#7a9e7e;"></span></span>
+          <span>−$<span id="annualSaleDiscountAmount">0.00</span></span>
+        </div>
+
+        <div id="groupDiscountRow" style="display:none;color:#2d6a4f;font-weight:600;">
+          <span>🏷️ Group Discount <span style="font-size:.72rem;font-weight:400;color:#7a9e7e;">(15% off eligible items)</span></span>
+          <span>−$<span id="groupDiscountAmount">0.00</span></span>
+        </div>
+
+        <div id="birthdayDiscountRow" style="display:none;color:#2d6a4f;font-weight:600;">
+          <span>🎂 Birthday Discount <span id="birthdayDiscountNote" style="font-size:.72rem;font-weight:400;color:#7a9e7e;"></span></span>
+          <span>−$<span id="birthdayDiscountAmount">0.00</span></span>
+        </div>
+
+        <div><span>GST (5%)</span><span>$<span id="gst">0.00</span></span></div>
+        <div><span>PST (7%)</span><span>$<span id="pst">0.00</span></span></div>
+        <div class="grand"><span>Total</span><span>$<span id="grandTotal">0.00</span></span></div>
+      </div>
+    </div>
+
+    <!-- Promo -->
+    <div class="summary-card" id="promoCard">
+      <h2>🎁 Promotions</h2>
+      <p style="font-size:.78rem;color:#b7a99a;margin-bottom:.8rem;">
+        Click “Apply” to see if you qualify. Only one promotion can be applied per bill.
+      </p>
+
+      <div class="promo-list" id="promoList">
+
+        <!-- Promo 0: 2026 Annual Sale -->
+        <div class="promo-item featured" data-promo="annualSale" style="display:none;">
+          <div class="promo-info">
+            <div class="promo-title">🎉 2026 Annual Sale</div>
+            <div class="promo-desc">
+              Limited-time offer · Ends Oct 24, 2026 · Limited products & gifts, first come first served.
+              <ul>
+                <li><strong>Tier 1:</strong> Buy 3+ eligible items, get 20% off (SkinBetter and Latisse excluded).</li>
+                <li><strong>Tier 2:</strong> After-discount, pre-tax order total reaches $750 → FREE SkinCeuticals gift.</li>
+                <li><strong>Tier 3:</strong> After-discount, pre-tax order total reaches $950 → FREE SkinBetter Travel Gift Pack ($400 value) + complimentary express microdermabrasion facial + entry into lucky draw for a SkinCeuticals basket ($500 value).</li>
+              </ul>
+            </div>
+          </div>
+          <div class="promo-action">
+            <button class="promo-apply-btn" data-promo="annualSale">Apply</button>
+          </div>
+          <div class="promo-extra" id="promoExtra-annualSale">
+            <div class="promo-msg" id="promoMsg-annualSale" style="display:none;"></div>
+          </div>
+        </div>
+
+        <!-- Promo 1: Birthday -->
+        <div class="promo-item" data-promo="birthday">
+          <div class="promo-info">
+            <div class="promo-title">🎂 Birthday Promo</div>
+            <div class="promo-desc">
+              Order during your birthday month and get 20% off one of the most expensive FNL products in your cart.
+            </div>
+          </div>
+          <div class="promo-action">
+            <button class="promo-apply-btn" data-promo="birthday">Apply</button>
+          </div>
+          <div class="promo-extra" id="promoExtra-birthday">
+            <label style="font-size:.72rem;font-weight:600;color:#8f7e6b;display:block;margin-bottom:.3rem;">
+              Enter your birthday
+            </label>
+            <input type="date" id="birthdayInput">
+            <div class="promo-msg" id="promoMsg-birthday" style="display:none;"></div>
+          </div>
+        </div>
+
+        <!-- Promo 2: 90 Days Repurchase -->
+        <div class="promo-item" data-promo="repurchase90">
+          <div class="promo-info">
+            <div class="promo-title">💧 90 Days Repurchase Program</div>
+            <div class="promo-desc">
+              Spend over $500 on regular-priced products (before tax) within 90 days and receive a FREE Microdermabrasion Facial valued at $200.
+            </div>
+          </div>
+          <div class="promo-action">
+            <button class="promo-apply-btn" data-promo="repurchase90">Apply</button>
+          </div>
+          <div class="promo-extra" id="promoExtra-repurchase90">
+            <div class="promo-msg" id="promoMsg-repurchase90" style="display:none;"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Customer info -->
+    <div class="summary-card">
+      <h2>👤 Your Information</h2>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Name *</label>
+          <input type="text" id="customerName" placeholder="Your full name">
+        </div>
+        <div class="form-group">
+          <label>Phone *</label>
+          <input type="tel" id="customerPhone" placeholder="Your phone number">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Pick up or Shipping *</label>
+        <div class="radio-group">
+          <label><input type="radio" name="delivery" value="pickup" checked> Pick up</label>
+          <label><input type="radio" name="delivery" value="shipping"> Shipping</label>
+        </div>
+
+        <div class="pickup-address" id="pickupAddress">
+          <strong>BC Laser</strong><br>
+          13805 104th Avenue, Suite #101<br>
+          Surrey B.C.
+        </div>
+      </div>
+
+      <div class="shipping-fields" id="shippingFields">
+        <div class="form-row">
+          <div class="form-group full">
+            <label>Shipping Address *</label>
+            <input type="text" id="shippingAddress" placeholder="Street address">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>City *</label>
+            <input type="text" id="shippingCity" placeholder="City">
+          </div>
+          <div class="form-group">
+            <label>Postal Code *</label>
+            <input type="text" id="shippingPostal" placeholder="Postal code">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Payment -->
+    <div class="summary-card">
+      <h2>💳 Payment Method</h2>
+      <p style="font-size:.78rem;color:#b7a99a;margin-bottom:.8rem;">You may select more than one.</p>
+
+      <div class="payment-options">
+        <div class="pay-option">
+          <label class="pay-row">
+            <input type="checkbox" id="paySkinFit" value="Skin Fit credit on file">
+            <span class="pay-label">Use Skin Fit credit on file first</span>
+          </label>
+        </div>
+
+        <div class="pay-option">
+          <label class="pay-row">
+            <input type="checkbox" id="payCreditCard" value="Credit Card on file">
+            <span class="pay-label">Use Credit Card on file</span>
+          </label>
+          <div class="pay-extra" id="creditCardExtra">
+            <input type="text" id="cardLast4" placeholder="Last 4 digits of card" maxlength="4"
+                   style="width:100%;padding:.6rem .9rem;border:1px solid #e2d4c6;border-radius:12px;font-size:.85rem;">
+          </div>
+        </div>
+
+        <div class="pay-option">
+          <label class="pay-row">
+            <input type="checkbox" id="payCall" value="Call to get credit card">
+            <span class="pay-label">Call me to get my credit card</span>
+          </label>
+          <div class="pay-extra" id="callExtra">
+            <input type="tel" id="callPhone" placeholder="Phone number to call"
+                   style="width:100%;padding:.6rem .9rem;border:1px solid #e2d4c6;border-radius:12px;font-size:.85rem;">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Note -->
+    <div class="summary-card">
+      <h2>📝 Note</h2>
+      <p style="font-size:.78rem;color:#b7a99a;margin-bottom:.8rem;">Have a question? Leave it here and Mia will get back to you.</p>
+      <textarea id="customerNote" class="note-textarea" placeholder="Type your questions here..."></textarea>
+    </div>
+
+    <div class="email-wrap">
+      <button class="back-btn" id="backToOrderBtn">← Back</button>
+
+      <!-- 电脑端：一个按钮 -->
+      <button class="email-btn" id="emailToMiaBtn" style="display:none;">📧 Email Order to Mia</button>
+
+      <!-- 手机端：两个按钮 -->
+      <button class="email-btn" id="copyOrderBtn" style="display:none;">📋 1. Copy Order</button>
+      <button class="email-btn" id="openEmailBtn" style="display:none;">📧 2. Open Email</button>
+    </div>
+
+    <p class="footer-note">Order will be sent to mia.lu@dermapure.com</p>
+  </div>
+
+</div>
+
+<script>
+// ==================== 缺货隐藏 ====================
+const OUT_OF_STOCK_IDS = ["tns","mpiyujbk812x","mnjrs17i5dp5","mpiywsoslhyk","mtwk5wyigq7t"];
+
+// ==================== 产品规格 ====================
+const VARIANTS = {
+  "muogrlz59w67": [
+    { label: "0.5 oz", price: 0 },
+    { label: "2 oz",   price: 108 }
+  ],
+  "spf-powder": [
+    { label: "Fair",   price: 0 },
+    { label: "Medium", price: 0 },
+    { label: "Tan",    price: 0 },
+    { label: "Deep",   price: 0 },
+    { label: "Glow",   price: 0 },
+    { label: "Bronze", price: 0 }
+  ],
+  "mnjsuovn5cop": [
+    { label: "Original", price: 0 },
+    { label: "Glow",     price: 0 },
+    { label: "Bronze",   price: 0 },
+    { label: "Matt",     price: 0 }
+  ],
+  "mnjq6bvkuiy3": [
+    { label: "Fair",   price: 0 },
+    { label: "Light",  price: 0 },
+    { label: "Medium", price: 0 },
+    { label: "Tan",    price: 0 },
+    { label: "Deep",   price: 0 }
+  ],
+  "mnjpvvqqd30e": [
+    { label: "50ml", price: 0 },
+    { label: "78ml", price: 96 }
+  ],
+  "retinol": [
+    { label: "0.25%", price: 0 },
+    { label: "0.5%",  price: 83 },
+    { label: "1%",    price: 99 }
+  ]
+};
+
+// ==================== 特价产品 ====================
+const SALE_ITEMS = {
+  "ms9fcxwvznrr": {
+    salePrice: 39,
+    originalPrice: 59
+  }
+};
+
+// ==================== Group 折扣规则（隐藏） ====================
+const GROUP_EXCLUDED_BRAND = "SKINBETTER";
+const GROUP_EXCLUDED_PRODUCT_KEYWORD = "LATISSE";
+
+// ==================== 90 天回购规则 ====================
+const REPURCHASE_THRESHOLD = 500;
+const REPURCHASE_GIFT = "FREE Microdermabrasion Facial (valued $200)";
+
+// ==================== 2026 Annual Sale 规则 ====================
+const ANNUAL_SALE_EXCLUDED_BRAND = "SKINBETTER";
+const ANNUAL_SALE_EXCLUDED_PRODUCT_KEYWORD = "LATISSE";
+const ANNUAL_SALE_TIER1_MIN_QTY = 3;
+const ANNUAL_SALE_TIER1_PERCENT = 0.20;
+const ANNUAL_SALE_TIER2_THRESHOLD = 750;
+const ANNUAL_SALE_TIER3_THRESHOLD = 950;
+
+// ==================== Supabase ====================
+const SUPABASE_URL = "https://dmrskyskryrdclknezth.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRtcnNreXNrcnlyZGNsa25lenRoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQzNzE2MzgsImV4cCI6MjA4OTk0NzYzOH0.Dnced4YAY24fE6kLxOe9YuR6Wrgt8pYcqKcjMFWDrY8";
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ==================== State ====================
+let PRODUCTS = [];
+let currentBrand = "";
+let cart = [];
+let appliedPromos = { birthday: null };
+let repurchaseEligible = false;
+let annualSaleApplied = false;
+let annualSaleDiscount = 0;
+let annualSaleTier = 0;
+
+// ==================== 加载产品 ====================
+async function loadProducts() {
+  const grid = document.getElementById('productGrid');
+  const { data, error } = await supabaseClient
+    .from('products')
+    .select('id, name, brand, price, image')
+    .order('name', { ascending: true });
+
+  if (error) {
+    console.error('Failed to load products:', error);
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1;">⚠️ Unable to load products. Please refresh the page.</div>`;
+    return;
+  }
+
+  PRODUCTS = (data || []).filter(p => !OUT_OF_STOCK_IDS.includes(p.id));
+  if (PRODUCTS.length === 0) {
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1;">No products available.</div>`;
+    return;
+  }
+  renderBrandTabs();
+  renderProducts();
+}
+
+// ==================== 品牌栏 ====================
+function renderBrandTabs() {
+  const brands = [...new Set(PRODUCTS.map(p => p.brand).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  if (!brands.includes(currentBrand)) {
+    currentBrand = brands[0] || "";
+  }
+  const container = document.getElementById('brandTabs');
+  container.innerHTML = brands.map(b =>
+    `<button class="brand-tab ${b===currentBrand?'active':''}" data-brand="${b}">${b}</button>`
+  ).join('');
+  container.querySelectorAll('.brand-tab').forEach(btn => {
+    btn.onclick = () => { currentBrand = btn.dataset.brand; renderBrandTabs(); renderProducts(); };
+  });
+}
+
+// ==================== 规格价格 ====================
+function getVariantPrice(product, variantIndex) {
+  const variants = VARIANTS[product.id];
+  if (variants && variants.length > 0) {
+    const v = variants[variantIndex || 0];
+    if (v && Number(v.price) > 0) return Number(v.price);
+  }
+  return Number(product.price || 0);
+}
+
+// ==================== 特价辅助 ====================
+function getEffectivePrice(product) {
+  const sale = SALE_ITEMS[product.id];
+  if (sale) return Number(sale.salePrice);
+  return Number(product.price || 0);
+}
+
+function isOnSale(product) {
+  return !!SALE_ITEMS[product.id];
+}
+
+// ==================== 产品网格 ====================
+function renderProducts() {
+  const filtered = PRODUCTS.filter(p => p.brand === currentBrand);
+  const grid = document.getElementById('productGrid');
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1;">No products in this brand.</div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(p => {
+    const variants = VARIANTS[p.id];
+    const hasVariants = variants && variants.length > 0;
+    const totalQty = cart.filter(c => c.productId === p.id).reduce((s, c) => s + c.qty, 0);
+
+    const imgTag = p.image
+      ? `<img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy"
+             onerror="this.style.display='none';this.parentElement.innerHTML='🧴';">`
+      : '🧴';
+
+    const displayPrice = hasVariants ? getVariantPrice(p, 0) : getEffectivePrice(p);
+    const onSale = isOnSale(p) && !hasVariants;
+
+    let actionHtml = '';
+    if (hasVariants) {
+      if (totalQty === 0) {
+        const options = variants.map((v, i) => {
+          const vp = Number(v.price) > 0 ? Number(v.price) : Number(p.price || 0);
+          return `<option value="${i}">${escapeHtml(v.label)} - $${vp.toFixed(2)}</option>`;
+        }).join('');
+        actionHtml = `<select class="variant-select" data-id="${p.id}">${options}</select>
+                      <button class="add-btn" data-id="${p.id}">+ Add</button>`;
+      } else {
+        actionHtml = `<div class="qty-ctrl">
+            <button class="qty-btn" data-id="${p.id}" data-action="minus">−</button>
+            <span class="qty-num">${totalQty}</span>
+            <button class="qty-btn" data-id="${p.id}" data-action="plus">+</button>
+          </div>`;
+      }
+    } else {
+      actionHtml = totalQty === 0
+        ? `<button class="add-btn" data-id="${p.id}">+ Add</button>`
+        : `<div class="qty-ctrl">
+             <button class="qty-btn" data-id="${p.id}" data-action="minus">−</button>
+             <span class="qty-num">${totalQty}</span>
+             <button class="qty-btn" data-id="${p.id}" data-action="plus">+</button>
+           </div>`;
+    }
+
+    const priceHtml = onSale
+      ? `<div class="product-price">
+           <span class="old-price">$${Number(SALE_ITEMS[p.id].originalPrice).toFixed(2)}</span>
+           <span class="sale-price">$${displayPrice.toFixed(2)}</span>
+         </div>`
+      : `<div class="product-price">$${displayPrice.toFixed(2)}</div>`;
+
+    const saleTag = onSale ? `<span class="sale-tag">SALE</span>` : '';
+
+    return `
+      <div class="product-card">
+        <div class="product-img" style="position:relative;">
+          ${saleTag}
+          ${imgTag}
+        </div>
+        <div class="product-name">${escapeHtml(p.name)}</div>
+        ${priceHtml}
+        ${actionHtml}
+      </div>
+    `;
+  }).join('');
+
+  grid.querySelectorAll('.add-btn').forEach(btn => {
+    btn.onclick = () => {
+      const card = btn.closest('.product-card');
+      const select = card.querySelector('.variant-select');
+      const vi = select ? Number(select.value) : null;
+      addToCart(btn.dataset.id, vi);
+    };
+  });
+  grid.querySelectorAll('.qty-btn').forEach(btn => {
+    btn.onclick = () => {
+      const delta = btn.dataset.action === 'plus' ? +1 : -1;
+      changeProductQty(btn.dataset.id, delta);
+    };
+  });
+}
+
+// ==================== 购物车 ====================
+function addToCart(productId, variantIndex) {
+  const product = PRODUCTS.find(p => p.id === productId);
+  if (!product) return;
+
+  const variants = VARIANTS[productId];
+  let displayName = product.name;
+  let price = getEffectivePrice(product);
+
+  if (variants && variants.length > 0) {
+    const vi = variantIndex != null ? variantIndex : 0;
+    const v = variants[vi];
+    if (v) {
+      displayName = `${product.name} - ${v.label}`;
+      if (Number(v.price) > 0) price = Number(v.price);
+    }
+  }
+
+  const key = displayName;
+  const item = cart.find(c => c.key === key);
+  if (item) item.qty += 1;
+  else cart.push({
+    key, productId: product.id, name: displayName,
+    brand: product.brand, price, image: product.image, qty: 1,
+    isSale: isOnSale(product)
+  });
+
+  renderProducts();
+  renderCart();
+}
+
+function changeProductQty(productId, delta) {
+  const items = cart.filter(c => c.productId === productId);
+  if (items.length === 0) return;
+  if (delta > 0) items[0].qty += 1;
+  else {
+    const last = items[items.length - 1];
+    last.qty -= 1;
+    if (last.qty <= 0) cart = cart.filter(c => c !== last);
+  }
+  renderProducts();
+  renderCart();
+}
+
+function removeFromCart(key) {
+  cart = cart.filter(c => c.key !== key);
+  renderProducts();
+  renderCart();
+}
+
+function renderCart() {
+  const container = document.getElementById('cartList');
+  if (cart.length === 0) {
+    container.innerHTML = '<div class="cart-empty">Your cart is empty. Add products above.</div>';
+    document.getElementById('submitOrderBtn').disabled = true;
+    return;
+  }
+  container.innerHTML = cart.map(item => `
+    <div class="cart-item">
+      <span>${escapeHtml(item.name)} <span style="color:#b99f87;font-weight:600;">× ${item.qty}</span></span>
+      <span>$${(Number(item.price) * item.qty).toFixed(2)}
+        <button class="remove" data-key="${escapeHtml(item.key)}">✕</button>
+      </span>
+    </div>
+  `).join('');
+  container.querySelectorAll('.remove').forEach(btn => {
+    btn.onclick = () => removeFromCart(btn.dataset.key);
+  });
+  document.getElementById('submitOrderBtn').disabled = false;
+}
+
+// ==================== Group 折扣判断 ====================
+function isGroupOrder() {
+  const name = (document.getElementById('customerName')?.value || '').trim().toLowerCase();
+  return name.startsWith('636');
+}
+
+function calculateGroupDiscount() {
+  if (!isGroupOrder()) return 0;
+  let discount = 0;
+  cart.forEach(item => {
+    const brand = (item.brand || '').toUpperCase();
+    const name = (item.name || '').toUpperCase();
+    if (brand === GROUP_EXCLUDED_BRAND) return;
+    if (name.includes(GROUP_EXCLUDED_PRODUCT_KEYWORD)) return;
+    discount += Number(item.price) * item.qty * 0.15;
+  });
+  return discount;
+}
+
+// ==================== 2026 Annual Sale 判断 ====================
+  function isAnnualSaleEligibleItem(item) {
+ const brand = (item.brand || '').toUpperCase();
+  const name = (item.name || '').toUpperCase();
+  if (brand === ANNUAL_SALE_EXCLUDED_BRAND) return false;
+  if (name.includes(ANNUAL_SALE_EXCLUDED_PRODUCT_KEYWORD)) return false;
+  return true;
+}
+
+function isCountedForTierTotal(item) {
+  const name = (item.name || '').toUpperCase();
+  if (name.includes(ANNUAL_SALE_EXCLUDED_PRODUCT_KEYWORD)) return false;
+  return true;
+}
+
+function calculateAnnualSaleDiscount() {
+  const eligibleItems = cart.filter(isAnnualSaleEligibleItem);
+  const totalQty = eligibleItems.reduce((s, it) => s + it.qty, 0);
+  const eligibleSubtotal = eligibleItems.reduce((s, it) => s + Number(it.price) * it.qty, 0);
+
+  if (totalQty < ANNUAL_SALE_TIER1_MIN_QTY) {
+    return {
+      discount: 0,
+      tier: 0,
+      message: `Add ${ANNUAL_SALE_TIER1_MIN_QTY - totalQty} more eligible item(s) to unlock 20% off (Tier 1). SkinBetter and Latisse excluded.`
+    };
+  }
+
+  const discount = eligibleSubtotal * ANNUAL_SALE_TIER1_PERCENT;
+
+  // Tier 2/3：整单折后税前总额（SkinBetter 原价计入，Latisse 不计入）
+  let countedTotal = 0;
+  cart.forEach(item => {
+    if (!isCountedForTierTotal(item)) return;
+    const itemTotal = Number(item.price) * item.qty;
+    if (isAnnualSaleEligibleItem(item)) {
+      countedTotal += itemTotal * (1 - ANNUAL_SALE_TIER1_PERCENT);
+    } else {
+      countedTotal += itemTotal;
+    }
+  });
+
+  let tier = 1;
+  let giftMsg = '';
+  if (countedTotal >= ANNUAL_SALE_TIER3_THRESHOLD) {
+    tier = 3;
+    giftMsg = ` Tier 3 unlocked: FREE SkinBetter Travel Gift Pack ($400 value) + complimentary express microdermabrasion facial + entry into lucky draw for a SkinCeuticals basket ($500 value).`;
+  } else if (countedTotal >= ANNUAL_SALE_TIER2_THRESHOLD) {
+    tier = 2;
+    giftMsg = ` Tier 2 unlocked: FREE SkinCeuticals gift.`;
+  }
+
+  return {
+    discount,
+    tier,
+    message: `20% off ${totalQty} eligible item(s) — you save $${discount.toFixed(2)}!${giftMsg}`
+  };
+}
+
+function checkAnnualSale() {
+  if (isGroupOrder()) {
+    return { ok: false, discount: 0, tier: 0, message: '2026 Annual Sale cannot be combined with the Group discount.' };
+  }
+  if (appliedPromos.birthday) {
+    return { ok: false, discount: 0, tier: 0, message: '2026 Annual Sale cannot be combined with the Birthday promo. Remove the Birthday promo first.' };
+  }
+  if (repurchaseEligible) {
+    return { ok: false, discount: 0, tier: 0, message: '2026 Annual Sale cannot be combined with the 90 Days Repurchase promo. Remove that promo first.' };
+  }
+
+  const result = calculateAnnualSaleDiscount();
+  if (result.tier === 0) {
+    return { ok: false, discount: 0, tier: 0, message: result.message };
+  }
+  return { ok: true, discount: result.discount, tier: result.tier, message: result.message };
+}
+
+// ==================== Birthday 折扣判断 ====================
+function checkBirthdayPromo() {
+  const bdayInput = document.getElementById('birthdayInput').value;
+  if (!bdayInput) {
+    return { ok: false, discount: 0, message: 'Please enter your birthday.' };
+  }
+  const bday = new Date(bdayInput + 'T00:00:00');
+  const today = new Date();
+  if (bday.getMonth() !== today.getMonth()) {
+    return { ok: false, discount: 0, message: 'Sorry, this promo only applies during your birthday month.' };
+  }
+  const fnlItems = cart.filter(c => (c.brand || '').toUpperCase() === 'FNL');
+  if (fnlItems.length === 0) {
+    return { ok: false, discount: 0, message: 'No FNL product in your cart. Add one to qualify.' };
+  }
+  let most = fnlItems[0];
+  for (const it of fnlItems) {
+    if (Number(it.price) > Number(most.price)) most = it;
+  }
+  const discount = Number(most.price) * 0.20;
+  return {
+    ok: true, discount,
+    message: `20% off 1 x "${most.name}" — you save $${discount.toFixed(2)}!`,
+    itemKey: most.key
+  };
+}
+
+// ==================== 90 天回购判断 ====================
+function getEligibleRepurchaseTotal() {
+  let total = 0;
+  cart.forEach(item => {
+    if (item.isSale) return;
+    total += Number(item.price) * item.qty;
+  });
+  return total;
+}
+
+function checkRepurchasePromo() {
+  if (isGroupOrder()) {
+    return { ok: false, message: 'This promo cannot be combined with the Group discount.' };
+  }
+  if (annualSaleApplied) {
+    return { ok: false, message: 'This promo cannot be combined with the 2026 Annual Sale. Remove Annual Sale first.' };
+  }
+  const eligibleTotal = getEligibleRepurchaseTotal();
+  if (eligibleTotal >= REPURCHASE_THRESHOLD) {
+    return {
+      ok: true,
+      message: `You qualify for a ${REPURCHASE_GIFT}! Eligible product total: $${eligibleTotal.toFixed(2)}. Subject to Mia verifying that your last purchase was within 90 days. Your free Microdermabrasion Facial can be booked after Mia confirms your order.`
+    };
+  } else {
+    const diff = REPURCHASE_THRESHOLD - eligibleTotal;
+    return {
+      ok: false,
+      message: `Eligible product total: $${eligibleTotal.toFixed(2)}. Add $${diff.toFixed(2)} more to qualify for the ${REPURCHASE_GIFT}.`
+    };
+  }
+}
+
+// ==================== Apply Promo ====================
+function applyPromo(promoKey) {
+  if (isGroupOrder()) {
+    alert('Group discount is active. Other promotions cannot be combined.');
+    return;
+  }
+
+  // ===== Annual Sale：单击直接判断 =====
+  if (promoKey === 'annualSale') {
+    const btn = document.querySelector('.promo-apply-btn[data-promo="annualSale"]');
+    const msg = document.getElementById('promoMsg-annualSale');
+    const extra = document.getElementById('promoExtra-annualSale');
+    if (!btn || !msg || !extra) return;
+
+    appliedPromos.birthday = null;
+    repurchaseEligible = false;
+    ['birthday', 'repurchase90'].forEach(k => {
+      const b = document.querySelector(`.promo-apply-btn[data-promo="${k}"]`);
+      if (b) { b.classList.remove('applied'); b.innerText = 'Apply'; }
+      const m = document.getElementById(`promoMsg-${k}`);
+      if (m) m.style.display = 'none';
+      const e = document.getElementById(`promoExtra-${k}`);
+      if (e) e.classList.remove('show');
+    });
+
+    extra.classList.add('show');
+    const result = checkAnnualSale();
+    msg.style.display = 'block';
+
+    if (result.ok) {
+      annualSaleApplied = true;
+      annualSaleDiscount = result.discount;
+      annualSaleTier = result.tier;
+      msg.className = 'promo-msg ok';
+      msg.innerText = result.message;
+      btn.classList.add('applied');
+      btn.innerText = 'Applied ✓';
+    } else {
+      annualSaleApplied = false;
+      annualSaleDiscount = 0;
+      annualSaleTier = 0;
+      msg.className = 'promo-msg no';
+      msg.innerText = result.message;
+    }
+    updateTotals();
+    return;
+  }
+
+  // ===== 其它 promo：两步逻辑 =====
+  const btn = document.querySelector(`.promo-apply-btn[data-promo="${promoKey}"]`);
+  const extra = document.getElementById(`promoExtra-${promoKey}`);
+  const msg = document.getElementById(`promoMsg-${promoKey}`);
+  if (!btn || !extra || !msg) return;
+
+  if (!extra.classList.contains('show')) {
+    extra.classList.add('show');
+    msg.style.display = 'none';
+    return;
+  }
+
+  if (promoKey === 'birthday') {
+    if (annualSaleApplied) {
+      annualSaleApplied = false;
+      annualSaleDiscount = 0;
+      annualSaleTier = 0;
+      const ab = document.querySelector('.promo-apply-btn[data-promo="annualSale"]');
+      if (ab) { ab.classList.remove('applied'); ab.innerText = 'Apply'; }
+      const am = document.getElementById('promoMsg-annualSale');
+      if (am) am.style.display = 'none';
+      const ae = document.getElementById('promoExtra-annualSale');
+      if (ae) ae.classList.remove('show');
+    }
+    const result = checkBirthdayPromo();
+    msg.style.display = 'block';
+    if (result.ok) {
+      appliedPromos.birthday = result.discount;
+      msg.className = 'promo-msg ok';
+      msg.innerText = result.message;
+      btn.classList.add('applied');
+      btn.innerText = 'Applied ✓';
+    } else {
+      appliedPromos.birthday = null;
+      msg.className = 'promo-msg no';
+      msg.innerText = result.message;
+    }
+    updateTotals();
+  }
+
+  if (promoKey === 'repurchase90') {
+    if (annualSaleApplied) {
+      annualSaleApplied = false;
+      annualSaleDiscount = 0;
+      annualSaleTier = 0;
+      const ab = document.querySelector('.promo-apply-btn[data-promo="annualSale"]');
+      if (ab) { ab.classList.remove('applied'); ab.innerText = 'Apply'; }
+      const am = document.getElementById('promoMsg-annualSale');
+      if (am) am.style.display = 'none';
+      const ae = document.getElementById('promoExtra-annualSale');
+      if (ae) ae.classList.remove('show');
+    }
+    const result = checkRepurchasePromo();
+    msg.style.display = 'block';
+    if (result.ok) {
+      repurchaseEligible = true;
+      msg.className = 'promo-msg ok';
+      msg.innerText = result.message;
+      btn.classList.add('applied');
+      btn.innerText = 'Applied ✓';
+    } else {
+      repurchaseEligible = false;
+      msg.className = 'promo-msg no';
+      msg.innerText = result.message;
+    }
+    updateTotals();
+  }
+}
+
+// ==================== 计算总额 ====================
+function updateTotals() {
+  const rawSubtotal = cart.reduce((sum, item) => sum + Number(item.price) * item.qty, 0);
+  const groupActive = isGroupOrder();
+
+  const annualDisc = (annualSaleApplied && !groupActive) ? annualSaleDiscount : 0;
+  const groupDiscount = groupActive ? calculateGroupDiscount() : 0;
+  const bdayDiscount = (groupActive || annualSaleApplied) ? 0 : (appliedPromos.birthday || 0);
+
+  const totalDiscount = annualDisc + groupDiscount + bdayDiscount;
+  const subtotal = Math.max(0, rawSubtotal - totalDiscount);
+  const gst = subtotal * 0.05;
+  const pst = subtotal * 0.07;
+  const total = subtotal + gst + pst;
+
+  document.getElementById('subtotal').innerText = rawSubtotal.toFixed(2);
+  document.getElementById('gst').innerText = gst.toFixed(2);
+  document.getElementById('pst').innerText = pst.toFixed(2);
+  document.getElementById('grandTotal').innerText = total.toFixed(2);
+
+  const asRow = document.getElementById('annualSaleDiscountRow');
+  if (annualDisc > 0) {
+    asRow.style.display = 'flex';
+    document.getElementById('annualSaleDiscountAmount').innerText = annualDisc.toFixed(2);
+    const tierLabel = annualSaleTier === 3 ? '(Tier 3 · 20% off)' : annualSaleTier === 2 ? '(Tier 2 · 20% off)' : '(Tier 1 · 20% off)';
+    document.getElementById('annualSaleDiscountNote').innerText = tierLabel;
+  } else {
+    asRow.style.display = 'none';
+  }
+
+  const groupRow = document.getElementById('groupDiscountRow');
+  if (groupDiscount > 0) {
+    groupRow.style.display = 'flex';
+    document.getElementById('groupDiscountAmount').innerText = groupDiscount.toFixed(2);
+  } else {
+    groupRow.style.display = 'none';
+  }
+
+  const bdayRow = document.getElementById('birthdayDiscountRow');
+  if (bdayDiscount > 0) {
+    bdayRow.style.display = 'flex';
+    document.getElementById('birthdayDiscountAmount').innerText = bdayDiscount.toFixed(2);
+    document.getElementById('birthdayDiscountNote').innerText = '(20% off 1 FNL item)';
+  } else {
+    bdayRow.style.display = 'none';
+  }
+
+  document.getElementById('promoCard').style.display = groupActive ? 'none' : 'block';
+}
+
+// ==================== Submit -> Summary ====================
+function submitOrder() {
+  if (cart.length === 0) return;
+
+  const tbody = document.getElementById('summaryBody');
+  tbody.innerHTML = cart.map(item => `
+    <tr>
+      <td>${escapeHtml(item.name)}</td>
+      <td>${escapeHtml(item.brand || '')}</td>
+      <td class="price-col">$${Number(item.price).toFixed(2)} × ${item.qty} = $${(Number(item.price) * item.qty).toFixed(2)}</td>
+    </tr>
+  `).join('');
+
+  updateTotals();
+
+  document.getElementById('orderPage').style.display = 'none';
+  document.getElementById('summaryPage').classList.add('show');
+  window.scrollTo(0, 0);
+}
+
+function backToOrder() {
+  document.getElementById('summaryPage').classList.remove('show');
+  document.getElementById('orderPage').style.display = 'block';
+  window.scrollTo(0, 0);
+}
+
+// ==================== Pick up / Shipping ====================
+document.querySelectorAll('input[name="delivery"]').forEach(radio => {
+  radio.onchange = () => {
+    const isShipping = document.querySelector('input[name="delivery"]:checked').value === 'shipping';
+    document.getElementById('shippingFields').classList.toggle('show', isShipping);
+    document.getElementById('pickupAddress').style.display = isShipping ? 'none' : 'block';
+  };
+});
+
+// ==================== Payment 额外输入 ====================
+document.getElementById('payCreditCard').onchange = (e) => {
+  document.getElementById('creditCardExtra').classList.toggle('show', e.target.checked);
+};
+document.getElementById('payCall').onchange = (e) => {
+  document.getElementById('callExtra').classList.toggle('show', e.target.checked);
+};
+
+// ==================== 姓名变化 ====================
+document.getElementById('customerName').addEventListener('input', () => {
+  if (isGroupOrder() && appliedPromos.birthday) {
+    appliedPromos.birthday = null;
+    const btn = document.querySelector('.promo-apply-btn[data-promo="birthday"]');
+    if (btn) { btn.classList.remove('applied'); btn.innerText = 'Apply'; }
+    const extra = document.getElementById('promoExtra-birthday');
+    if (extra) extra.classList.remove('show');
+    const msg = document.getElementById('promoMsg-birthday');
+    if (msg) msg.style.display = 'none';
+  }
+  if (isGroupOrder() && annualSaleApplied) {
+    annualSaleApplied = false;
+    annualSaleDiscount = 0;
+    annualSaleTier = 0;
+    const ab = document.querySelector('.promo-apply-btn[data-promo="annualSale"]');
+    if (ab) { ab.classList.remove('applied'); ab.innerText = 'Apply'; }
+    const am = document.getElementById('promoMsg-annualSale');
+    if (am) am.style.display = 'none';
+    const ae = document.getElementById('promoExtra-annualSale');
+    if (ae) ae.classList.remove('show');
+  }
+  if (isGroupOrder() && repurchaseEligible) {
+    repurchaseEligible = false;
+    const rb = document.querySelector('.promo-apply-btn[data-promo="repurchase90"]');
+    if (rb) { rb.classList.remove('applied'); rb.innerText = 'Apply'; }
+    const rm = document.getElementById('promoMsg-repurchase90');
+    if (rm) rm.style.display = 'none';
+    const re = document.getElementById('promoExtra-repurchase90');
+    if (re) re.classList.remove('show');
+  }
+  updateTotals();
+});
+
+// ==================== Apply 按钮绑定 ====================
+document.getElementById('promoList').addEventListener('click', (e) => {
+  const btn = e.target.closest('.promo-apply-btn');
+  if (!btn) return;
+  applyPromo(btn.dataset.promo);
+});
+
+// ==================== 生成订单正文 ====================
+function buildOrderBody() {
+  const name = document.getElementById('customerName').value.trim();
+  const phone = document.getElementById('customerPhone').value.trim();
+  const delivery = document.querySelector('input[name="delivery"]:checked').value;
+  const note = document.getElementById('customerNote').value.trim();
+
+  let deliveryInfo = '';
+  if (delivery === 'shipping') {
+    const address = document.getElementById('shippingAddress').value.trim();
+    const city = document.getElementById('shippingCity').value.trim();
+    const postal = document.getElementById('shippingPostal').value.trim();
+    deliveryInfo = `Shipping to: ${address}, ${city}, ${postal}`;
+  } else {
+    deliveryInfo = `Pick up at: BC Laser, 13805 104th Avenue, Suite #101, Surrey B.C.`;
+  }
+
+  const payments = [];
+  if (document.getElementById('paySkinFit').checked) payments.push('Use Skin Fit credit on file first');
+  if (document.getElementById('payCreditCard').checked) {
+    const last4 = document.getElementById('cardLast4').value.trim();
+    payments.push(`Use Credit Card on file (ending ${last4})`);
+  }
+  if (document.getElementById('payCall').checked) {
+    const callPhone = document.getElementById('callPhone').value.trim();
+    payments.push(`Call customer for credit card (phone: ${callPhone})`);
+  }
+
+  const rawSubtotal = parseFloat(document.getElementById('subtotal').innerText);
+  const annualSaleDisc = parseFloat(document.getElementById('annualSaleDiscountAmount').innerText) || 0;
+  const groupDiscount = parseFloat(document.getElementById('groupDiscountAmount').innerText) || 0;
+  const bdayDiscount = parseFloat(document.getElementById('birthdayDiscountAmount').innerText) || 0;
+  const gst = parseFloat(document.getElementById('gst').innerText);
+  const pst = parseFloat(document.getElementById('pst').innerText);
+  const total = parseFloat(document.getElementById('grandTotal').innerText);
+
+  let body = '';
+  body += `New Product Order\n`;
+  body += `==============================\n\n`;
+  body += `Customer: ${name}\n`;
+  body += `Phone: ${phone}\n`;
+  body += `Delivery: ${deliveryInfo}\n`;
+  body += `Payment: ${payments.join(' + ')}\n\n`;
+  body += `Order Items:\n`;
+  body += `------------------------------\n`;
+  cart.forEach(item => {
+    body += `${item.name} (${item.brand || ''}) - $${Number(item.price).toFixed(2)} x ${item.qty} = $${(Number(item.price) * item.qty).toFixed(2)}\n`;
+  });
+  body += `------------------------------\n`;
+  body += `Subtotal: $${rawSubtotal.toFixed(2)}\n`;
+
+  if (annualSaleDisc > 0) {
+    const tierText = annualSaleTier === 3 ? 'Tier 3' : annualSaleTier === 2 ? 'Tier 2' : 'Tier 1';
+    body += `2026 Annual Sale (${tierText}, 20% off eligible items): -$${annualSaleDisc.toFixed(2)}\n`;
+    if (annualSaleTier === 2) {
+      body += `   Gift: FREE SkinCeuticals gift (after-discount & pre-tax total reached $750)\n`;
+    }
+    if (annualSaleTier === 3) {
+      body += `   Gift: FREE SkinBetter Travel Gift Pack ($400 value)\n`;
+      body += `   Gift: complimentary express microdermabrasion facial\n`;
+      body += `   Gift: entry into lucky draw for SkinCeuticals basket ($500 value)\n`;
+    }
+  }
+  if (groupDiscount > 0) {
+    body += `Group Discount (15% off eligible items): -$${groupDiscount.toFixed(2)}\n`;
+  }
+  if (bdayDiscount > 0) {
+    const bdayVal = document.getElementById('birthdayInput').value;
+    body += `Birthday Discount (${bdayVal}, 20% off 1 most expensive FNL item): -$${bdayDiscount.toFixed(2)}\n`;
+  }
+  body += `GST (5%): $${gst.toFixed(2)}\n`;
+  body += `PST (7%): $${pst.toFixed(2)}\n`;
+  body += `Total: $${total.toFixed(2)}\n\n`;
+
+  if (repurchaseEligible) {
+    const eligibleTotal = getEligibleRepurchaseTotal();
+    body += `90 Days Repurchase Program: Applied\n`;
+    body += `   Eligible regular-priced product total: $${eligibleTotal.toFixed(2)}\n`;
+    body += `   Gift: ${REPURCHASE_GIFT}\n`;
+    body += `   Note: Please verify that the customer's last purchase was within 90 days. Free Microdermabrasion to be booked after order confirmation.\n\n`;
+  }
+
+  if (note) {
+    body += `Note from Customer:\n------------------------------\n${note}\n------------------------------\n\n`;
+  }
+  body += `==============================\n`;
+  body += `Sent from Skin Care Order Page`;
+
+  return body;
+}
+
+// ==================== 电脑端：一步发送 ====================
+function emailToMia() {
+  const name = document.getElementById('customerName').value.trim();
+  const phone = document.getElementById('customerPhone').value.trim();
+  const delivery = document.querySelector('input[name="delivery"]:checked').value;
+
+  if (!name) { alert('Please enter your name.'); return; }
+  if (!phone) { alert('Please enter your phone number.'); return; }
+
+  if (delivery === 'shipping') {
+    const address = document.getElementById('shippingAddress').value.trim();
+    const city = document.getElementById('shippingCity').value.trim();
+    const postal = document.getElementById('shippingPostal').value.trim();
+    if (!address || !city || !postal) {
+      alert('Please fill in your shipping address, city, and postal code.');
+      return;
+    }
+  }
+
+  if (document.getElementById('payCreditCard').checked) {
+    const last4 = document.getElementById('cardLast4').value.trim();
+    if (!last4) { alert('Please enter the last 4 digits of your card.'); return; }
+    if (!/^\d{4}$/.test(last4)) { alert('Last 4 digits must be 4 numbers.'); return; }
+  }
+  if (document.getElementById('payCall').checked) {
+    const callPhone = document.getElementById('callPhone').value.trim();
+    if (!callPhone) { alert('Please enter the phone number to call.'); return; }
+  }
+  if (!document.getElementById('paySkinFit').checked &&
+      !document.getElementById('payCreditCard').checked &&
+      !document.getElementById('payCall').checked) {
+    alert('Please select at least one payment method.');
+    return;
+  }
+
+  const body = buildOrderBody();
+  const subject = `Product Order - ${name}`;
+  const mailto = 'mailto:mia.lu@dermapure.com'
+    + '?subject=' + encodeURIComponent(subject)
+    + '&body=' + encodeURIComponent(body).replace(/%0A/g, '%0D%0A');
+
+  window.location.href = mailto;
+}
+
+// ==================== 手机端：第1步复制正文 ====================
+function copyOrderText() {
+  const name = document.getElementById('customerName').value.trim();
+  const phone = document.getElementById('customerPhone').value.trim();
+  const delivery = document.querySelector('input[name="delivery"]:checked').value;
+
+  if (!name) { alert('Please enter your name.'); return; }
+  if (!phone) { alert('Please enter your phone number.'); return; }
+
+  if (delivery === 'shipping') {
+    const address = document.getElementById('shippingAddress').value.trim();
+    const city = document.getElementById('shippingCity').value.trim();
+    const postal = document.getElementById('shippingPostal').value.trim();
+    if (!address || !city || !postal) {
+      alert('Please fill in your shipping address, city, and postal code.');
+      return;
+    }
+  }
+
+  if (document.getElementById('payCreditCard').checked) {
+    const last4 = document.getElementById('cardLast4').value.trim();
+    if (!last4) { alert('Please enter the last 4 digits of your card.'); return; }
+    if (!/^\d{4}$/.test(last4)) { alert('Last 4 digits must be 4 numbers.'); return; }
+  }
+  if (document.getElementById('payCall').checked) {
+    const callPhone = document.getElementById('callPhone').value.trim();
+    if (!callPhone) { alert('Please enter the phone number to call.'); return; }
+  }
+  if (!document.getElementById('paySkinFit').checked &&
+      !document.getElementById('payCreditCard').checked &&
+      !document.getElementById('payCall').checked) {
+    alert('Please select at least one payment method.');
+    return;
+  }
+
+  const body = buildOrderBody();
+  const done = () => {
+    alert('Order copied to clipboard.\n\nNext: click "2. Open Email", then in the message body long press and paste.');
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(body).then(done).catch(() => fallbackCopy(body));
+  } else {
+    fallbackCopy(body);
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.left = '-9999px';
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand('copy');
+    alert('Order copied to clipboard.\n\nNext: click "2. Open Email", then in the message body long press and paste.');
+  } catch (e) {
+    alert('Copy failed. Please take a screenshot and send it to mia.lu@dermapure.com');
+  }
+  document.body.removeChild(ta);
+}
+
+// ==================== 手机端：第2步打开空白邮件 ====================
+function openBlankEmail() {
+  window.location.href = 'mailto:mia.lu@dermapure.com';
+}
+
+// ==================== 根据设备显示按钮 ====================
+function setupEmailButtons() {
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  if (isMobile) {
+    document.getElementById('emailToMiaBtn').style.display = 'none';
+    document.getElementById('copyOrderBtn').style.display = 'inline-block';
+    document.getElementById('openEmailBtn').style.display = 'inline-block';
+  } else {
+    document.getElementById('emailToMiaBtn').style.display = 'inline-block';
+    document.getElementById('copyOrderBtn').style.display = 'none';
+    document.getElementById('openEmailBtn').style.display = 'none';
+  }
+}
+
+// ==================== Helpers ====================
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/[&<>]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));
+}
+
+// ==================== Event binding ====================
+document.getElementById('submitOrderBtn').onclick = submitOrder;
+document.getElementById('backToOrderBtn').onclick = backToOrder;
+document.getElementById('emailToMiaBtn').onclick = emailToMia;
+document.getElementById('copyOrderBtn').onclick = copyOrderText;
+document.getElementById('openEmailBtn').onclick = openBlankEmail;
+
+// ==================== Init ====================
+loadProducts();
+renderCart();
+setupEmailButtons();
+</script>
+</body>
+</html>
